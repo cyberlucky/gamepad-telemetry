@@ -27,5 +27,6 @@
 
 ```bash
 python -m http.server 8000
+```
 
 или запустите Live Server Extension в VSCode
