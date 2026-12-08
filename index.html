@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAMEPAD TELEMETRY</title>
+<style>
+  :root {
+    --lime: #b8ff2f;
+    --lime-dim: #4a7a12;
+    --lime-faint: #1c2f0a;
+    --bg: #060a04;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--lime);
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px;
+    gap: 20px;
+  }
+  h1 { font-size: 14px; letter-spacing: 4px; font-weight: normal; opacity: .85; }
+  #status { font-size: 12px; color: var(--lime-dim); }
+  #status.on { color: var(--lime); }
+
+  .main { display: flex; gap: 56px; flex-wrap: wrap; justify-content: center; align-items: center; }
+
+  /* --- круг с осями --- */
+  .stick-area {
+    position: relative;
+    width: 220px; height: 220px;
+    border: 1px solid var(--lime-dim);
+    border-radius: 50%;
+    overflow: hidden;
+  }
+  .axis-h, .axis-v {
+    position: absolute; background: var(--lime-faint);
+  }
+  .axis-h { left: 0; right: 0; top: 50%; height: 1px; }
+  .axis-v { top: 0; bottom: 0; left: 50%; width: 1px; }
+  .deadzone {
+    position: absolute; left: 50%; top: 50%;
+    width: 24px; height: 24px; margin: -12px;
+    border: 1px dashed var(--lime-dim); border-radius: 50%;
+  }
+  .dot {
+    position: absolute; left: 50%; top: 50%;
+    width: 12px; height: 12px; margin: -6px;
+    background: var(--lime); border-radius: 50%;
+    box-shadow: 0 0 10px var(--lime);
+  }
+  .stick-caption { font-size: 11px; color: var(--lime-dim); text-align: center; margin-top: 8px; }
+
+  /* --- кнопки --- */
+  .row { display: flex; gap: 24px; justify-content: center; align-items: center; }
+  .btn {
+    width: 40px; height: 40px;
+    border: 1px solid var(--lime-dim);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    color: var(--lime-dim);
+    user-select: none;
+    transition: background .05s, color .05s;
+  }
+  .btn.pressed {
+    background: var(--lime);
+    color: var(--bg);
+    border-color: var(--lime);
+    box-shadow: 0 0 12px var(--lime);
+  }
+  .btn.trig { width: 56px; height: 26px; border-radius: 6px; }
+  .btn.small { width: 34px; height: 34px; font-size: 10px; }
+
+  .face, .dpad {
+    display: grid;
+    grid-template: repeat(3, 44px) / repeat(3, 44px);
+    gap: 6px; justify-items: center; align-items: center;
+  }
+  .face .pos-y  { grid-area: 1 / 2; }
+  .face .pos-x  { grid-area: 2 / 1; }
+  .face .pos-b  { grid-area: 2 / 3; }
+  .face .pos-a  { grid-area: 3 / 2; }
+  .dpad .pos-up    { grid-area: 1 / 2; }
+  .dpad .pos-left  { grid-area: 2 / 1; }
+  .dpad .pos-right { grid-area: 2 / 3; }
+  .dpad .pos-down  { grid-area: 3 / 2; }
+
+  .center { display: flex; gap: 8px; }
+
+  /* --- лог --- */
+  #log {
+    width: 100%; max-width: 640px; height: 150px;
+    border: 1px solid var(--lime-faint);
+    padding: 8px 10px; overflow: hidden;
+    font-size: 11px; line-height: 1.7;
+    color: var(--lime-dim);
+  }
+  #log .fresh { color: var(--lime); }
+
+  footer { font-size: 11px; color: var(--lime-dim); text-align: center; }
+</style>
+</head>
+<body>
+  <h1>GAMEPAD TELEMETRY</h1>
+  <div id="status">PAD: waiting... (подключи геймпад и нажми любую кнопку)</div>
+
+  <div class="main">
+    <div>
+      <div class="stick-area">
+        <div class="axis-h"></div>
+        <div class="axis-v"></div>
+        <div class="deadzone"></div>
+        <div class="dot" id="dot"></div>
+      </div>
+      <div class="stick-caption">левый стик · оси X/Y</div>
+    </div>
+
+    <div>
+      <div class="stick-area">
+        <div class="axis-h"></div>
+        <div class="axis-v"></div>
+        <div class="deadzone"></div>
+        <div class="dot" id="dot2"></div>
+      </div>
+      <div class="stick-caption">правый стик · оси X/Y</div>
+    </div>
+
+    <div class="pad">
+      <div class="row">
+        <div class="btn trig" data-index="6">LT</div>
+        <div class="btn trig" data-index="7">RT</div>
+      </div>
+      <div class="row">
+        <div class="btn trig" data-index="4">LB</div>
+        <div class="btn trig" data-index="5">RB</div>
+      </div>
+      <div class="row">
+        <div class="dpad">
+          <div class="btn pos-up"    data-index="12">&#9650;</div>
+          <div class="btn pos-left"  data-index="14">&#9664;</div>
+          <div class="btn pos-right" data-index="15">&#9654;</div>
+          <div class="btn pos-down"  data-index="13">&#9660;</div>
+        </div>
+        <div class="center">
+          <div class="btn small" data-index="8">SL</div>
+          <div class="btn small" data-index="9">ST</div>
+          <div class="btn small" data-index="10">L3</div>
+          <div class="btn small" data-index="11">R3</div>
+        </div>
+        <div class="face">
+          <div class="btn pos-y" data-index="3">Y</div>
+          <div class="btn pos-x" data-index="2">X</div>
+          <div class="btn pos-b" data-index="1">B</div>
+          <div class="btn pos-a" data-index="0">A</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="log"></div>
+
+  <footer>
+    без геймпада: WASD / стрелки — стик, SPACE — кнопка A<br>
+    интерфейс — чистый подписчик шины событий, опроса здесь нет
+  </footer>
+
+<script type="module">
+  import { events } from './src/event-system.js';
+  import { startInput, DEADZONE } from './src/input.js';
+  import './src/gestures.js';
+
+  const statusEl = document.getElementById('status');
+  const dot = document.getElementById('dot');
+  const logEl = document.getElementById('log');
+
+  function log(text) {
+    const line = document.createElement('div');
+    const t = new Date().toLocaleTimeString('ru-RU');
+    line.textContent = `[${t}] ${text}`;
+    logEl.querySelector('.fresh')?.classList.remove('fresh');
+    line.classList.add('fresh');
+    logEl.prepend(line);
+    while (logEl.children.length > 10) logEl.lastChild.remove();
+  }
+
+  // --- интерфейс: только подписчики. Ни одного опроса. ---
+
+  events.on('pad:connected', ({ id, mapping }) => {
+    statusEl.textContent = `PAD: ${id}`;
+    statusEl.classList.add('on');
+    log(`CONNECTED ${id} (mapping: ${mapping ?? 'n/a'})`);
+  });
+
+  events.on('pad:disconnected', () => {
+    statusEl.textContent = 'PAD: waiting...';
+    statusEl.classList.remove('on');
+    log('DISCONNECTED');
+  });
+
+  events.on('button:pressed', ({ index, name }) => {
+    document.querySelector(`[data-index="${index}"]`)?.classList.add('pressed');
+    log(`BTN ${String(index).padStart(2, '0')} ${name} DOWN`);
+  });
+
+  events.on('button:released', ({ index, name }) => {
+    document.querySelector(`[data-index="${index}"]`)?.classList.remove('pressed');
+    log(`BTN ${String(index).padStart(2, '0')} ${name} UP`);
+  });
+
+  const dots = [
+    document.getElementById('dot'),
+    document.getElementById('dot2'),
+  ];
+
+  events.on('stick:moved', ({ stick, x, y }) => {
+    const el = dots[stick];
+    if (el) el.style.transform = `translate(${(x * 100).toFixed(1)}px, ${(y * 100).toFixed(1)}px)`;
+  });
+
+  events.on('gesture:tap', ({ name }) => log(`TAP  ${name}`));
+
+  events.on('gesture:hold', ({ name }) => log(`HOLD ${name}`));
+
+  events.on('gesture:hold-progress', ({ index, t }) => {
+    const el = document.querySelector(`[data-index="${index}"]`);
+    if (!el) return;
+    el.style.background = `conic-gradient(var(--lime) ${(t * 360).toFixed(1)}deg, transparent 0deg)`;
+    el.style.color = t === 1 ? 'var(--bg)' : '';
+  });
+
+  // сброс шкалы при отпускании (у button:released обработчик уже есть — дополним)
+  events.on('button:released', ({ index }) => {
+    const el = document.querySelector(`[data-index="${index}"]`);
+    if (el) { el.style.background = ''; el.style.color = ''; }
+  });
+
+
+  startInput();
+</script>
+</body>
+</html>
